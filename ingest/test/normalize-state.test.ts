@@ -178,6 +178,19 @@ describe('publicaciones repetidas por ciudad (mismo id en la fuente)', () => {
     expect(open).toHaveLength(2);
     expect(new Set(open.map((j) => j.id)).size).toBe(2);
   });
+
+  it('una republicación con la misma huella no choca con la original que sigue viva', () => {
+    const first = run([posting('Toronto', 'Backend Engineer', 'VIEJA')], null, dayOne);
+    // La nueva llega primero y fuera de la ventana de deduplicación: no se unen, comparten huella.
+    const second = run([
+      { ...posting('Toronto', 'Backend Engineer', 'NUEVA'), publishedAt: '2026-06-01T00:00:00.000Z' },
+      { ...posting('Toronto', 'Backend Engineer', 'VIEJA'), publishedAt: '2026-10-30T00:00:00.000Z' },
+    ], first.jobs, dayTwo);
+    const open = second.jobs.filter((j) => j.status === 'open');
+    expect(open).toHaveLength(2);
+    expect(new Set(second.jobs.map((j) => j.id)).size).toBe(second.jobs.length);
+    expect(open.find((j) => j.sources[0]!.externalId === 'VIEJA')?.id).toBe(first.jobs[0]!.id);
+  });
 });
 
 describe('tipo de cambio', () => {

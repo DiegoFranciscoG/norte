@@ -74,7 +74,11 @@ export function mergeWithPrevious(
   const takenIds = new Set<string>();
   const jobs: Job[] = [];
   let opened = 0;
-  for (const m of current) {
+  // Primero las que ya se conocían por su clave: así la publicación original conserva su id
+  // y una republicación con la misma huella no se lo quita (orden estable dentro de cada grupo).
+  const knownByKey = (m: MergedPosting) => m.externalKeys.some((k) => prevByKey.has(k));
+  const ordered = [...current].sort((a, b) => Number(knownByKey(b)) - Number(knownByKey(a)));
+  for (const m of ordered) {
     const known = [...new Set(m.externalKeys.flatMap((k) => prevByKey.get(k) ?? []))];
     const repeatedNow = m.externalKeys.some((k) => (currentPerKey.get(k) ?? 0) > 1);
     let matches = known.filter((j) => j.fingerprint === m.fingerprint || (!repeatedNow && !repeatedBefore(j)));
@@ -82,7 +86,7 @@ export function mergeWithPrevious(
     if (matches.length === 0) {
       // Misma vacante que sigue viva en una fuente omitida o caída: se une por huella para no duplicarla.
       const byFingerprint = prevOpenByFingerprint.get(m.fingerprint);
-      if (byFingerprint) {
+      if (byFingerprint && !takenIds.has(byFingerprint.id)) {
         matches = [byFingerprint];
         carriedSources = byFingerprint.sources.filter((s) => sourceStatus.get(s.sourceId) !== 'ok');
       }
@@ -92,7 +96,10 @@ export function mergeWithPrevious(
     if (!prev) opened++;
     const { externalKeys, externalKey: _k, sourceKind: _s, ...rest } = m;
     const ownSources = new Set(rest.sources.map((s) => `${s.sourceId}#${s.externalId}`));
-    const id = prev?.id ?? stableJobId(`${externalKeys[0]!}|${m.fingerprint}`);
+    // El id debe ser único en el índice (MiniSearch falla con ids repetidos): si el calculado ya está tomado, se deriva otro estable.
+    const identity = `${externalKeys[0]!}|${m.fingerprint}`;
+    let id = prev?.id ?? stableJobId(identity);
+    for (let n = 2; takenIds.has(id); n++) id = stableJobId(`${identity}|${n}`);
     takenIds.add(id);
     jobs.push({
       ...rest,
