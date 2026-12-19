@@ -48,7 +48,7 @@ test.describe('NORTE global: ubicación, modalidades y recomendaciones', () => {
     expect(seen).not.toContain('Remoto Latam Demo');
 
     await page.getByRole('button', { name: /En Madrid/ }).click();
-    expect(new Set(await companies(page))).toEqual(new Set(['Ibérica Cloud Demo']));
+    await expect.poll(async () => new Set(await companies(page))).toEqual(new Set(['Ibérica Cloud Demo']));
   });
 
   test('sin íconos: todo es texto, y al pasar el cursor por una vacante aparece su descripción breve', async ({ page }) => {
@@ -73,10 +73,11 @@ test.describe('NORTE global: ubicación, modalidades y recomendaciones', () => {
     await dialog.getByLabel('Ciudad').press('Tab');
     await dialog.getByRole('button', { name: 'Listo' }).click();
     await page.getByRole('button', { name: /En Cuenca/ }).click();
-    expect(new Set(await companies(page))).toEqual(new Set(['Andina Software Demo']));
+    await expect.poll(async () => new Set(await companies(page))).toEqual(new Set(['Andina Software Demo']));
     await page.getByRole('button', { name: /Remoto para ti/ }).click();
+    // The list re-renders after the click: wait for it instead of reading the old cards.
+    await expect.poll(() => companies(page)).toContain('Remoto Latam Demo');
     const remote = await companies(page);
-    expect(remote).toContain('Remoto Latam Demo');
     expect(remote).not.toContain('Ibérica Cloud Demo');
   });
 
